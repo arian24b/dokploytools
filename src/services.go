@@ -378,26 +378,18 @@ func cmdContainers(p Panel, f F) error {
 
 // containerStats: per-service CPU/mem from the panel's monitoring service (needs monitoring enabled).
 func containerStats(p Panel) error {
-	base, token, err := metricsConn(p)
-	if err != nil {
-		return err
-	}
 	all, err := services(p)
 	if err != nil {
 		return err
 	}
 	rows := [][]string{{"PROJECT", "SERVICE", "USAGE"}}
 	for _, s := range all {
-		var v any
-		err := p.call("GET", "user.getContainerMetrics", obj{"url": base + "/metrics/containers", "token": token,
-			"appName": s.AppName, "dataPoints": "1"}, &v)
-		use := ""
-		if err != nil {
-			use = "n/a"
-		} else if pts, ok := v.([]any); ok && len(pts) > 0 {
-			use = compact(pts[len(pts)-1])
-		} else {
-			use = compact(v)
+		pt, err := agentMetric(p, "server.getAgentContainerMetrics", obj{
+			"appName": s.AppName, "serviceId": s.ID, "serverId": s.Raw["serverId"],
+		})
+		use := "n/a"
+		if err == nil {
+			use = compact(pt)
 		}
 		rows = append(rows, []string{s.Project, s.Name, use})
 	}

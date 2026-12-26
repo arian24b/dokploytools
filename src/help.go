@@ -25,6 +25,7 @@ var docs = []doc{
 	{"panel edit", "NAME", "change a panel's URL or key", append([]opt{{"--url URL", "new panel URL"}}, keyOpts...)},
 	{"panel rm", "NAME", "remove a panel", nil},
 	{"panel encrypt", "", "seal stored keys (needs DOKPLOYTOOLS_PASSPHRASE)", nil},
+	{"mcp install", "NAME", "print OAuth MCP client JSON without changing files", nil},
 	{"projects", "[NAME]", "list projects", nil},
 	{"status", "[NAME]", "overview of projects and services", []opt{{"--project P", "only this project"}}},
 	{"servers", "[NAME]", "list servers", nil},

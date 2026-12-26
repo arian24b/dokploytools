@@ -107,3 +107,54 @@ func TestHelpDocs(t *testing.T) {
 		t.Fatalf("colorJSON lost data: %s", got)
 	}
 }
+
+func TestMCPConfig(t *testing.T) {
+	config, err := mcpConfig([]Panel{{"prod", "https://panel.example:8443/dashboard/", "private"}, {"local", "http://localhost:3000", "key"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(config)
+	if err != nil || string(b) != `{"mcpServers":{"dokploy-local":{"type":"http","url":"http://localhost:3000/api/mcp"},"dokploy-prod":{"type":"http","url":"https://panel.example:8443/api/mcp"}}}` {
+		t.Fatalf("unexpected client config: %s (%v)", b, err)
+	}
+	for _, raw := range []string{"http://panel.example", "https://user:pass@panel.example", "https://panel.example?token=key", "https://", "file:///tmp/x"} {
+		if _, err := mcpConfig([]Panel{{"bad", raw, "secret"}}); err == nil || strings.Contains(err.Error(), "secret") {
+			t.Fatalf("unsafe URL accepted or secret exposed: %v", err)
+		}
+	}
+}
+
+func TestAgentMetrics(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.Header.Get("x-api-key") != "test-key" {
+			t.Errorf("unexpected request %s", r.Method)
+		}
+		switch r.URL.Path {
+		case "/api/server.getAgentMetrics":
+			if r.URL.RawQuery != "range=1h" {
+				t.Errorf("query %v", r.URL.Query())
+			}
+			io.WriteString(w, `{"enabled":true,"points":[{},{"cpu":15,"memUsed":3,"memTotal":4,"diskUsed":10,"diskTotal":50}]}`)
+		case "/api/project.all":
+			io.WriteString(w, `[{"name":"demo","applications":[{"name":"api","applicationId":"svc","appName":"demo-api"}]}]`)
+		case "/api/server.getAgentContainerMetrics":
+			if r.URL.RawQuery != "appName=demo-api&range=1h&serviceId=svc" {
+				t.Errorf("query %v", r.URL.Query())
+			}
+			io.WriteString(w, `{"enabled":true,"points":[{"cpu":12}]}`)
+		default:
+			t.Errorf("unexpected route %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	p := Panel{"prod", srv.URL, "test-key"}
+	pt, err := lastMetric(p)
+	if err != nil || num(pt["memUsed"]) != 75 || num(pt["diskUsed"]) != 20 || num(pt["cpu"]) != 15 {
+		t.Fatalf("bad metrics %v: %v", pt, err)
+	}
+	jsonOut = true
+	defer func() { jsonOut, jsonRows = false, nil }()
+	if err := containerStats(p); err != nil || len(jsonRows) != 1 || !strings.Contains(compact(jsonRows[0]), "12") {
+		t.Fatalf("stats %v: %v", jsonRows, err)
+	}
+}

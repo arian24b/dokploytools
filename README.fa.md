@@ -13,6 +13,18 @@ ln -sf "$PWD/dokploytools" ~/.local/bin/dpt   # نام کوتاه: dpt
 
 فلگ‌های عمومی: `--json` (خروجی ماشینی؛ اگر پنلی خطا بدهد کد خروج ۱ است) و `--watch SECS` (تکرار دستور).
 
+## داک‌پلوی ۰٫۳۲٫۰ و MCP
+
+در پنل شخصی، [MCP](https://docs.dokploy.com/docs/core/mcp) را در Settings → Web Server فعال کنید و نشانی عمومی HTTPS پنل را به کار ببرید.
+
+```sh
+dpt mcp install prod
+```
+
+بخش `mcpServers` را در تنظیمات کلاینت HTTP مانند Claude Code کپی کنید و با OAuth وارد شوید. برای همهٔ پنل‌ها از `all` استفاده کنید. این دستور فقط JSON چاپ می‌کند، فایلی نمی‌نویسد، کلید API نمی‌فرستد و تنظیمات سرور را تغییر نمی‌دهد.
+
+برای آمار میزبان و کانتینرها، مانیتورینگ عامل داک‌پلوی ۰٫۳۲ را فعال کنید. مصرف حافظه و دیسک در هشدارهای میزبان به درصد است.
+
 ## پنل‌ها و تنظیمات
 ```
 panel add NAME URL (--key KEY | --user EMAIL --pass PASS)
@@ -73,7 +85,7 @@ apikey list|create NAME [--days N]|rm NAME ID | orgs
 - `.github/workflows/release.yml`: بعد از موفقیت CI روی `main`، ابزار python-semantic-release از روی commit های [conventional](https://www.conventionalcommits.org) نسخه را تعیین می‌کند (`feat:` مینور، `fix:`/`perf:` پچ، `feat!:` یا `BREAKING CHANGE` ماژور)، `CHANGELOG.md` را به‌روز می‌کند، تگ و GitHub Release می‌سازد؛ سپس در همان اجرا باینری‌ها ساخته و به release پیوست و wheel ها روی PyPI منتشر می‌شوند. commit های بدون نوع قابل‌انتشار (`docs:`، `chore:`، …) انتشاری ندارند. تنظیمات: `releaserc.toml`.
 
 ## وضعیت
-مسیرها و بدنهٔ درخواست‌ها طبق مستندات Dokploy است و روی پنل واقعی تست نشده. نامطمئن‌ترین بخش‌ها: ساختار `project.all`، پورت مانیتورینگ و `/metrics`، `user.getContainerMetrics`، مسیر دعوت عضو و ورود با رمز عبور. برای بررسی از `raw NAME GET PATH` استفاده کنید. دستور `go test ./...` یک تست با سرور ساختگی اجرا می‌کند.
+مسیرها و بدنهٔ درخواست‌ها طبق مستندات Dokploy است و روی پنل واقعی تست نشده. نامطمئن‌ترین بخش‌ها: ساختار `project.all`، مسیر دعوت عضو و ورود با رمز عبور. برای بررسی از `raw NAME GET PATH` استفاده کنید. دستور `go test ./...` یک تست با سرور ساختگی اجرا می‌کند.
 
 ### PyPI
 هر انتشار، wheel های مخصوص هر پلتفرم (باینری Go + دستورهای `dokploytools` و `dpt`) را روی PyPI هم منتشر می‌کند: `pipx install dokploytools` (یا `uv tool install dokploytools`) و سپس `dpt`. به secret با نام `PYPI_API_TOKEN` در ریپو نیاز دارد؛ نسخه‌ها به‌صورت ساده `X.Y.Z` هستند (PEP 440). ساخت wheel ها با `scripts/build_wheels.py` است (فقط کتابخانهٔ استاندارد).

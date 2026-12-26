@@ -80,6 +80,16 @@ func run(pos []string, f F) {
 		default:
 			dieHint("Run `dokploytools help panel` for usage.", "Unknown command: panel %s", arg(1))
 		}
+	case "mcp":
+		if arg(1) != "install" || len(pos) != 3 || f.has("watch") {
+			die("usage: dpt mcp install NAME")
+		}
+		cfg, err := mcpConfig(pick(arg(2)))
+		if err != nil {
+			die("%v", err)
+		}
+		jsonOut = false // The client expects one object, without the per-panel row array.
+		printJSON(cfg)
 	case "help":
 		printHelp(pos[1:])
 	case "version":

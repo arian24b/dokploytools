@@ -8,7 +8,6 @@ import (
 	"encoding/pem"
 	"fmt"
 	"net"
-	"net/http"
 	"net/url"
 	"os"
 	"strconv"
@@ -387,31 +386,52 @@ func cmdUpdate(p Panel, check bool) error {
 	return nil
 }
 
-func metricsConn(p Panel) (base, token string, err error) {
-	var m obj
-	if err = p.call("GET", "user.getMetricsToken", nil, &m); err != nil {
-		return "", "", fmt.Errorf("metrics token: %w", err)
+func mcpConfig(panels []Panel) (obj, error) {
+	servers := obj{}
+	for _, p := range panels {
+		u, err := url.Parse(p.URL)
+		if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+			return nil, fmt.Errorf("invalid MCP panel URL for %q", p.Name)
+		}
+		local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"
+		if u.Scheme != "https" && !(local && u.Scheme == "http") {
+			return nil, fmt.Errorf("MCP requires HTTPS for %q", p.Name)
+		}
+		// Dokploy serves MCP at the origin root, independent of dashboard paths.
+		servers["dokploy-"+p.Name] = obj{"type": "http", "url": u.Scheme + "://" + u.Host + "/api/mcp"}
 	}
-	srv, _ := sub(m, "metricsConfig", "server").(obj)
-	if srv == nil {
-		return "", "", fmt.Errorf("monitoring not configured on panel")
+	return obj{"mcpServers": servers}, nil
+}
+
+func agentMetric(p Panel, route string, query obj) (obj, error) {
+	var data struct {
+		Enabled bool
+		Points  []obj
 	}
-	u, _ := url.Parse(p.URL)
-	return fmt.Sprintf("http://%s:%v", u.Hostname(), srv["port"]), str(srv["token"]), nil
+	query["range"] = "1h"
+	if err := p.call("GET", route, query, &data); err != nil {
+		return nil, err
+	}
+	if !data.Enabled || len(data.Points) == 0 {
+		return nil, fmt.Errorf("no monitoring data in the last hour")
+	}
+	return data.Points[len(data.Points)-1], nil
 }
 
 func lastMetric(p Panel) (obj, error) {
-	base, token, err := metricsConn(p)
+	pt, err := agentMetric(p, "server.getAgentMetrics", obj{})
 	if err != nil {
 		return nil, err
 	}
-	req, _ := http.NewRequest("GET", base+"/metrics?limit=1", nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	var pts []obj
-	if err := do(req, &pts); err != nil || len(pts) == 0 {
-		return nil, fmt.Errorf("metrics fetch failed (is %s reachable?): %v", base, err)
+	// Agent usage and totals are bytes. Existing alert thresholds are percentages.
+	for _, key := range []string{"mem", "disk"} {
+		total := num(pt[key+"Total"])
+		if total <= 0 {
+			return nil, fmt.Errorf("missing %s total in monitoring data", key)
+		}
+		pt[key+"Used"] = 100 * num(pt[key+"Used"]) / total
 	}
-	return pts[len(pts)-1], nil
+	return pt, nil
 }
 
 func cmdMonitor(p Panel) error {
@@ -429,7 +449,7 @@ func cmdMonitor(p Panel) error {
 	}
 	h := []string{"HEALTH"}
 	r := []string{row["health"].(string)}
-	for _, k := range []string{"cpu", "memUsed", "memUsedGB", "memTotal", "diskUsed", "totalDisk", "networkIn", "networkOut", "uptime"} {
+	for _, k := range []string{"cpu", "memUsed", "memTotal", "diskUsed", "diskTotal", "netRx", "netTx", "uptime"} {
 		if v, ok := pt[k]; ok {
 			h, r = append(h, strings.ToUpper(k)), append(r, str(v))
 		}
