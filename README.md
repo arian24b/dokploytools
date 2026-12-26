@@ -13,6 +13,18 @@ Or install the prebuilt binary from PyPI: `uv tool install dokploytools` (or `pi
 
 Global flags: `--json` (machine-readable rows, exit 1 if any panel errored) and `--watch SECS` (repeat).
 
+## Dokploy 0.32.0 and MCP
+
+Enable [MCP](https://docs.dokploy.com/docs/core/mcp) under Settings → Web Server on a self-hosted panel. Use its public HTTPS origin for the panel URL.
+
+```sh
+dpt mcp install prod
+```
+
+Copy the printed `mcpServers` entry into an HTTP MCP client such as Claude Code, then sign in with OAuth. Use `all` for every configured panel. This command only prints JSON. It never writes client files, sends API keys or changes the server.
+
+Monitoring now uses the Dokploy 0.32 agent endpoints. Enable monitoring for host and container statistics. Memory and disk usage in host alerts are percentages.
+
 ## Panels & config
 ```
 panel add NAME URL (--key KEY | --user EMAIL --pass PASS)
@@ -68,7 +80,7 @@ apikey list|create NAME [--days N]|rm NAME ID | orgs
 ```
 
 ## Status
-Endpoint paths and bodies follow the Dokploy docs reference. Untested against a live panel; **least certain**: `project.all` nesting (handled for environments and legacy layout), `user.getMetricsToken` / monitoring port + `/metrics`, `user.getContainerMetrics`, `auth/organization/invite-member` (better-auth), login → API key. Use `raw NAME GET PATH` to probe. `go test ./...` runs a mock-server deploy test.
+Endpoint paths and bodies follow the Dokploy docs reference. Untested against a live panel; **least certain**: `project.all` nesting (handled for environments and legacy layout), `auth/organization/invite-member` (better-auth), login → API key. Use `raw NAME GET PATH` to probe. `go test ./...` runs a mock-server deploy test.
 
 ## CI & releases
 - `.github/workflows/ci.yml`: gofmt check, `go vet`, `go test -race` on every push to `main` and every PR.
