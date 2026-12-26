@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v1.2.0 (2026-12-26)
+
+### Chores
+
+- **deps**: Upgrade dependencies, lockfiles and CI actions
+  ([#3](https://github.com/arian24b/dokploytools/pull/3),
+  [`8bc4366`](https://github.com/arian24b/dokploytools/commit/8bc4366700e86587a7fb098f4c88f8d7832c8de9))
+
+### Features
+
+- Print Dokploy MCP configuration and use 0.32 agent metrics
+  ([`6257fbe`](https://github.com/arian24b/dokploytools/commit/6257fbe62474a1d8609f3aff089105dbbe9793a6))
+
+
 ## v1.1.0 (2026-10-12)
 
 ### Continuous Integration
